@@ -1,39 +1,58 @@
-//! Package Template for Laravel Rust.
+//! Discount coupons for Laravel Rust: fixed, percentage and free-shipping codes with row-locked
+//! redemption limits, per-redeemer caps, minimum spends and exact money math. The twin of
+//! `coupons-for-laravel`, sharing its tables and wire formats.
 //!
 //! The public API comes in three layers that run the same code:
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
+//! - [`coupons()`] and [`coupon_code`]: the facade stand-ins, resolving the [`CouponsApi`]
+//!   contract from the container (a test can swap in [`CouponsFake`]);
+//! - [`CouponsManager`]: the contract's implementation, for dependency injection;
 //! - [`actions`]: the use cases themselves.
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
+//! Redeemers opt in with one line, [`HasCoupons`]; [`Redeemable`] validates a code field.
 //!
 //! ```ignore
 //! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
+//!     providers.add(money_for_rust_laravel::MoneyServiceProvider);
+//!     providers.add(coupons_for_rust_laravel::CouponsServiceProvider);
 //! });
+//!
+//! impl HasCoupons for User {}
+//!
+//! let result = user.redeem_coupon("SUMMER", Money::of_minor(8000, "EUR")?).await?;
 //! ```
 
-use laravel::container::Inject;
-
 pub mod actions;
+pub mod codes;
+mod commands;
 mod config;
 mod contract;
+pub mod data;
+mod enums;
+mod error;
+mod events;
 mod fake;
+mod guard;
+mod handle;
 mod manager;
+mod models;
 mod provider;
+mod rule;
+mod traits;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+pub use config::{CouponsConfig, DEFAULT_CHARSET};
+pub use contract::CouponsApi;
+pub use data::{CouponRef, RedemptionResult};
+pub use enums::{DiscountType, RedemptionFailureReason};
+pub use error::{CouponsError, Result};
+pub use events::{CouponCreated, CouponExhausted, CouponRedeemed, CouponRedemptionFailed, CouponRevoked};
+pub use fake::{CouponsFake, FailedRedemption};
+pub use handle::{CouponCode, coupon_code, coupons};
+pub use manager::CouponsManager;
+pub use models::{Coupon, CouponFactory, CouponRedemption, CouponRedemptionFactory};
+pub use provider::CouponsServiceProvider;
+pub use rule::Redeemable;
+pub use traits::HasCoupons;
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
-
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
-}
+/// The translation namespace: `coupons::messages.not_found`.
+pub const NAMESPACE: &str = "coupons";
