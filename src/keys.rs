@@ -70,11 +70,10 @@ pub(crate) fn to_ref(id: &RedeemerId) -> RefKey {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(any(feature = "ulid-keys", feature = "uuid-keys"))))]
 mod tests {
     use super::*;
 
-    #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
     #[test]
     fn integer_keys_are_canonical() {
         assert_eq!(parse(&RefKey::String("5".into())), Some(5));
