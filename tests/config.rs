@@ -130,6 +130,29 @@ fn reading_the_settings_outside_an_application_is_an_error() {
     assert!(error.to_string().contains("running application"), "{error}");
 }
 
+#[tokio::test]
+async fn the_api_outside_an_application_is_an_error_not_a_panic() {
+    assert!(coupons_for_rust_laravel::coupons().await.is_err());
+    let manager = coupons_for_rust_laravel::CouponsManager;
+    for outcome in [
+        coupons_for_rust_laravel::CouponsApi::exists(&manager, "SUMMER")
+            .await
+            .map(|_| ()),
+        coupons_for_rust_laravel::CouponsApi::expire_all(&manager, None)
+            .await
+            .map(|_| ()),
+        coupons_for_rust_laravel::CouponsApi::prune(&manager, 30, false)
+            .await
+            .map(|_| ()),
+    ] {
+        let error = outcome.expect_err("no application");
+        assert!(
+            error.to_string().contains("running Laravel Rust application"),
+            "{error}"
+        );
+    }
+}
+
 #[test]
 fn the_key_type_must_be_the_one_this_build_stores() {
     let mut config = CouponsConfig {

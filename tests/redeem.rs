@@ -316,3 +316,20 @@ async fn a_string_keyed_redeemer_is_refused_while_tracking(app: Application) -> 
     assert!(matches!(error, CouponsError::UnsupportedKey(_)));
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_redeemer_key_counts_only_in_its_canonical_spelling(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    summer().await?;
+    for odd in ["05", "+5", " 5"] {
+        let redeemer = coupons_for_rust_laravel::ModelRef::new("user", odd);
+        let error = coupon_code("SUMMER")
+            .redeem(eur(100), Some(redeemer))
+            .await
+            .expect_err("refused");
+        assert!(matches!(error, CouponsError::UnsupportedKey(_)), "{odd}: {error:?}");
+    }
+    let spelled = coupons_for_rust_laravel::ModelRef::new("user", "5");
+    coupon_code("SUMMER").redeem(eur(100), Some(spelled)).await?;
+    Ok(())
+}

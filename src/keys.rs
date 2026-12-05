@@ -41,24 +41,19 @@ pub(crate) const fn described() -> &'static str {
     }
 }
 
-/// Whether `key` is an unsigned decimal of at most 19 digits that fits a signed 64-bit integer:
-/// `"05"` fits, `"-1"`, `"1.0"` and `"9223372036854775808"` don't.
-fn is_bigint(key: &str) -> bool {
-    if key.is_empty() || key.len() > 19 || !key.bytes().all(|byte| byte.is_ascii_digit()) {
-        return false;
-    }
-    key.len() < 19 || key <= "9223372036854775807"
-}
-
-/// `key` as this build's redeemer key, when it fits: an integer key drops its leading zeros
-/// (`"05"` → 5), as PHP reads a bigint back as an int.
+/// `key` as this build's redeemer key, when it fits. An integer key given as a string counts only
+/// in its canonical spelling (`"5"`; never `"05"`, `"+5"` or `" 5"`), so one redeemer never
+/// answers to many spellings.
 #[must_use]
 pub(crate) fn parse(key: &RefKey) -> Option<RedeemerId> {
-    let text = key.to_string();
-    if redeemer_key_type() == "bigint" && !is_bigint(&text) {
-        return None;
+    #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
+    {
+        key.as_int()
     }
-    text.parse().ok()
+    #[cfg(any(feature = "ulid-keys", feature = "uuid-keys"))]
+    {
+        key.to_string().parse().ok()
+    }
 }
 
 /// A stored key as the reference key a redeemer carries.
@@ -79,22 +74,18 @@ pub(crate) fn to_ref(id: &RedeemerId) -> RefKey {
 mod tests {
     use super::*;
 
-    #[test]
-    fn bigint_shapes() {
-        assert!(is_bigint("05"));
-        assert!(is_bigint("9223372036854775807"));
-        assert!(!is_bigint("9223372036854775808"));
-        assert!(!is_bigint("-1"));
-        assert!(!is_bigint(""));
-        assert!(!is_bigint("1.0"));
-    }
-
     #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
     #[test]
-    fn integer_keys_are_normalised() {
-        assert_eq!(parse(&RefKey::String("05".into())), Some(5));
+    fn integer_keys_are_canonical() {
+        assert_eq!(parse(&RefKey::String("5".into())), Some(5));
+        assert_eq!(parse(&RefKey::String("05".into())), None);
+        assert_eq!(parse(&RefKey::String("+5".into())), None);
+        assert_eq!(parse(&RefKey::String(" 5".into())), None);
         assert_eq!(parse(&RefKey::Int(7)), Some(7));
         assert_eq!(parse(&RefKey::String("abc".into())), None);
+        assert_eq!(parse(&RefKey::String("9223372036854775807".into())), Some(i64::MAX));
+        assert_eq!(parse(&RefKey::String("9223372036854775808".into())), None);
+        assert_eq!(parse(&RefKey::String("-1".into())), None);
         assert_eq!(to_ref(&9), RefKey::Int(9));
         assert_eq!(redeemer_key_type(), "bigint");
     }

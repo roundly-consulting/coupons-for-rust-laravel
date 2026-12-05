@@ -31,15 +31,20 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 ```bash
 cargo add coupons-for-rust-laravel
 cargo add money-for-rust-laravel
-cargo add package-toolkit-for-rust-laravel
 ```
 
-Your application's own `laravel-rust` driver feature (`database-sqlite`, `database-postgres` or
-`database-mysql`) completes the build: the crate's `sqlite` / `postgres` / `mysql` features are for
-standalone builds, tests and docs.rs only. Redeemers keyed by UUID or ULID need
-`--features uuid-keys` (or `ulid-keys`) on the first line. `money-for-rust-laravel` gives you
-`Money` and its provider; `package-toolkit-for-rust-laravel` gives you `ModelRef`, for naming a
-redeemer yourself.
+Redeemers keyed by UUID or ULID turn on a feature in `Cargo.toml`:
+
+```toml
+[dependencies]
+coupons-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] }   # or "ulid-keys"
+```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build. `money-for-rust-laravel` gives you `Money` and its
+provider. `ModelRef`, `RefKey` and `async_trait` are re-exported at the crate root
+(`coupons_for_rust_laravel::ModelRef`), so the toolkit is no install line.
 
 ## Usage
 
@@ -48,6 +53,7 @@ Register the providers and let a model redeem coupons:
 ```rust
 use coupons_for_rust_laravel::{CouponsServiceProvider, HasCoupons, coupon_code, coupons};
 use coupons_for_rust_laravel::data::CreateCoupon;
+use laravel::Application;
 use money_for_rust_laravel::{Money, MoneyServiceProvider, Percentage};
 
 Application::configure().with_providers(|providers| {

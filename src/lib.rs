@@ -58,5 +58,10 @@ pub use routing::RoutedCoupon;
 pub use rule::Redeemable;
 pub use traits::HasCoupons;
 
+// Hosts name redeemers (`ModelRef`) and implement the contract (`async_trait`) without adding the
+// toolkit themselves.
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+
 /// The translation namespace: `coupons::messages.not_found`.
 pub const NAMESPACE: &str = "coupons";

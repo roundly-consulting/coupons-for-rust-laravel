@@ -15,9 +15,9 @@ use crate::models::Coupon;
 ///
 /// # Errors
 ///
-/// When the provider isn't registered.
+/// Outside a running application (never a panic), or when the provider isn't registered.
 pub async fn coupons() -> Result<Inject<dyn CouponsApi>> {
-    Ok(laravel::resolve::<dyn CouponsApi>().await?)
+    Ok(package_toolkit_for_rust_laravel::app::resolve::<dyn CouponsApi>().await?)
 }
 
 /// One coupon, by code or row (the PHP `Coupons::code('SUMMER')`).

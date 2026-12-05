@@ -8,6 +8,9 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 
 ### Added
 
+- `ModelRef`, `RefKey` and `async_trait` are re-exported at the crate root, so the app doesn't
+  add the toolkit to name a redeemer.
+- CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
 - Fixed, percentage (basis points) and free-shipping coupons on the PHP twin's `coupons` and
   `coupon_redemptions` tables, with codes stored trimmed and upper-cased and unique among live
   coupons.
@@ -28,6 +31,10 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 
 ### Changed
 
+- `coupons()` resolves through the toolkit's `app::resolve`, and every `CouponsManager` method
+  that reads the database returns an error outside a running application, never a panic.
+- An integer redeemer key given as a string counts only in its canonical spelling: `"5"` is
+  redeemer 5, while `"05"`, `"+5"` and `" 5"` are `UnsupportedKey` (they were read as 5).
 - `CouponsConfig::current()` returns a `Result`: an error outside a running application instead of
   a panic.
 
