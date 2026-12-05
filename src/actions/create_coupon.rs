@@ -103,7 +103,7 @@ impl CreateCoupon {
                 Err(error) => return Err(CouponsError::lift(error)),
             };
         if !quiet {
-            CouponCreated { coupon: coupon.clone() }.dispatch().await?;
+            crate::actions::after_write(CouponCreated { coupon: coupon.clone() }.dispatch()).await;
         }
         Ok(coupon)
     }
@@ -111,7 +111,7 @@ impl CreateCoupon {
     /// A code in the configured format that no coupon holds. Pruned ones count too, though their
     /// codes are free to reuse: a fresh code never collides with a pruned coupon's history.
     async fn unique_code(&self) -> Result<String> {
-        let config = CouponsConfig::current();
+        let config = CouponsConfig::current()?;
         let symbols = codes::symbols(config.charset())?;
         for _ in 0..MAX_CODE_ATTEMPTS {
             let code = codes::generate(&symbols, config.code_length.get(), self.pick.as_ref());

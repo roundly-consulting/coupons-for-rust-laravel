@@ -348,7 +348,7 @@ impl CouponsFake {
     }
 
     async fn is_at_redeemer_cap(&self, coupon: &Coupon, redeemer: &ModelRef) -> Result<bool> {
-        if coupon.max_usage_per_redeemer <= 0 || !CouponsConfig::current().track_redeemers {
+        if coupon.max_usage_per_redeemer <= 0 || !CouponsConfig::current()?.track_redeemers {
             return Ok(false);
         }
         let rows = if coupon.exists() {
@@ -447,7 +447,7 @@ impl CouponsApi for CouponsFake {
             redeemer: redeemer.clone(),
             coupon,
         };
-        let track = CouponsConfig::current().track_redeemers;
+        let track = CouponsConfig::current()?.track_redeemers;
         let mut state = self.state();
         if let Some(reason) = reason {
             state.failed.push(FailedRedemption {

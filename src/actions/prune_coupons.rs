@@ -27,7 +27,7 @@ impl PruneCoupons {
             return Err(CouponsError::NegativePruneWindow { days });
         }
         let Some(cutoff) = cutoff(days) else {
-            // Before the calendar's start: nothing expired that long ago.
+            // Before the earliest storable date: nothing expired that long ago.
             return Ok(0);
         };
         let query = if force { Coupon::query() } else { Coupon::live() };
@@ -49,8 +49,18 @@ impl PruneCoupons {
     }
 }
 
-/// `days` calendar days before now, `None` when that is before the calendar's start.
+/// `days` calendar days before now, `None` when that is before 1000-01-01: MySQL's earliest
+/// date, which PostgreSQL and MySQL refuse to bind below. Nothing expired that long ago.
 fn cutoff(days: i64) -> Option<Timestamp> {
     let span = Span::new().try_days(days).ok()?;
-    laravel::now().checked_sub(span).ok().map(|at| at.timestamp())
+    laravel::now()
+        .checked_sub(span)
+        .ok()
+        .map(|at| at.timestamp())
+        .filter(|at| *at >= earliest())
+}
+
+/// `1000-01-01T00:00:00Z`.
+fn earliest() -> Timestamp {
+    Timestamp::from_second(-30_610_224_000).unwrap_or(Timestamp::MIN)
 }

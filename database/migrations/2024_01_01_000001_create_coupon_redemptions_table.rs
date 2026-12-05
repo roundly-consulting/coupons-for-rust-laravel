@@ -8,8 +8,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("coupon_redemptions", |table| {
             table.id();
             table.foreign_id("coupon_id").constrained().cascade_on_delete();
-            // `COUPONS_KEY_TYPE=bigint`, the only key type the crate supports.
+            // `COUPONS_KEY_TYPE`: the crate's `uuid-keys` / `ulid-keys` feature picks the column.
+            #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
             table.nullable_morphs("redeemer");
+            #[cfg(feature = "uuid-keys")]
+            table.nullable_uuid_morphs("redeemer");
+            #[cfg(feature = "ulid-keys")]
+            table.nullable_ulid_morphs("redeemer");
             // The PHP macro puts the currency after the amount.
             table.money("amount_discounted", CurrencyColumn::None, false);
             table.currency_code("currency", false);

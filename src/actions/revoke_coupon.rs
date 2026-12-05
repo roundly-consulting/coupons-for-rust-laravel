@@ -15,14 +15,15 @@ impl RevokeCoupon {
         Self
     }
 
-    /// Revokes `coupon` and returns it as saved.
+    /// Revokes `coupon` and returns it as saved. A failing `CouponRevoked` listener is reported:
+    /// the revocation is stored.
     ///
     /// # Errors
     ///
     /// A database error.
     pub async fn execute(&self, mut coupon: Coupon) -> Result<Coupon> {
         coupon.expire(None).await?;
-        CouponRevoked { coupon: coupon.clone() }.dispatch().await?;
+        crate::actions::after_write(CouponRevoked { coupon: coupon.clone() }.dispatch()).await;
         Ok(coupon)
     }
 }

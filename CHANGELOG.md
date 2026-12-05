@@ -21,3 +21,18 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
   `CouponCreated`, `CouponRedeemed`, `CouponExhausted`, `CouponRedemptionFailed` and
   `CouponRevoked` events.
 - English and Slovak messages.
+- `RoutedCoupon`: `{coupon}` route binding by the normalised code among live coupons (the PHP
+  binding).
+- UUID and ULID redeemer keys behind the `uuid-keys` / `ulid-keys` features
+  (`COUPONS_KEY_TYPE=uuid|ulid`).
+
+### Changed
+
+- `CouponsConfig::current()` returns a `Result`: an error outside a running application instead of
+  a panic.
+
+### Fixed
+
+- A listener failing on `CouponRedeemed`, `CouponExhausted`, `CouponCreated` or `CouponRevoked` is
+  reported instead of failing a redemption, creation or revocation that is already stored.
+- A prune window reaching before 1000-01-01 prunes nothing instead of failing on PostgreSQL/MySQL.

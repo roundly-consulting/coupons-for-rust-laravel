@@ -6,6 +6,7 @@ use package_toolkit_for_rust_laravel::config::{ConfigError, Ranged, ensure_one_o
 
 use crate::codes;
 use crate::error::CouponsError;
+use crate::keys;
 
 /// The shipped generated-code alphabet.
 pub const DEFAULT_CHARSET: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -20,7 +21,9 @@ pub struct CouponsConfig {
     #[env("COUPONS_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
 
-    /// The key type of the redeemer columns (`COUPONS_KEY_TYPE`): only `bigint` is supported.
+    /// The key type of the redeemer columns (`COUPONS_KEY_TYPE`: `bigint`, `uuid` or `ulid`). It
+    /// must be the type this build stores: `uuid` and `ulid` need the `uuid-keys` / `ulid-keys`
+    /// feature.
     #[env("COUPONS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
@@ -55,8 +58,17 @@ pub struct CouponsConfig {
 
 impl CouponsConfig {
     /// The settings of the running application.
-    pub fn current() -> Self {
-        laravel::config().section::<Self>().clone()
+    ///
+    /// # Errors
+    ///
+    /// [`CouponsError::Framework`] outside a running application (no application context).
+    pub fn current() -> Result<Self, CouponsError> {
+        if laravel::context::Context::current().is_none() {
+            return Err(CouponsError::Framework(laravel::Error::msg(
+                "CouponsConfig::current() reads the settings of a running application: call it inside one",
+            )));
+        }
+        Ok(laravel::config().section::<Self>().clone())
     }
 
     /// The default currency code, upper-cased (as money stores codes), `USD` when blank.
@@ -80,14 +92,22 @@ impl CouponsConfig {
     ///
     /// # Errors
     ///
-    /// The first problem: a key type other than `bigint`, a route key other than `code`, an
-    /// unknown default currency, or an unusable alphabet.
+    /// The first problem: a key type other than the one this build stores, a route key other
+    /// than `code`, an unknown default currency, or an unusable alphabet.
     pub fn validate(&self) -> Result<(), CouponsError> {
-        ensure_one_of(
-            "coupons.key_type",
-            &or(&self.key_type, "bigint").to_ascii_lowercase(),
-            &["bigint"],
-        )?;
+        let key_type = or(&self.key_type, "bigint").to_ascii_lowercase();
+        ensure_one_of("coupons.key_type", &key_type, &["bigint", "uuid", "ulid"])?;
+        if key_type != keys::redeemer_key_type() {
+            return Err(ConfigError::invalid(
+                "coupons.key_type",
+                &self.key_type,
+                format!(
+                    "expected {}, the type this build stores (enable the `uuid-keys` or `ulid-keys` feature for another)",
+                    keys::redeemer_key_type()
+                ),
+            )
+            .into());
+        }
         if or(&self.route_key, "code") != "code" {
             return Err(ConfigError::invalid(
                 "coupons.route_key",

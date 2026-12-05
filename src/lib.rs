@@ -34,9 +34,11 @@ mod events;
 mod fake;
 mod guard;
 mod handle;
+mod keys;
 mod manager;
 mod models;
 mod provider;
+mod routing;
 mod rule;
 mod traits;
 
@@ -48,9 +50,11 @@ pub use error::{CouponsError, Result};
 pub use events::{CouponCreated, CouponExhausted, CouponRedeemed, CouponRedemptionFailed, CouponRevoked};
 pub use fake::{CouponsFake, FailedRedemption};
 pub use handle::{CouponCode, coupon_code, coupons};
+pub use keys::{RedeemerId, redeemer_key_type};
 pub use manager::CouponsManager;
 pub use models::{Coupon, CouponFactory, CouponRedemption, CouponRedemptionFactory};
 pub use provider::CouponsServiceProvider;
+pub use routing::RoutedCoupon;
 pub use rule::Redeemable;
 pub use traits::HasCoupons;
 

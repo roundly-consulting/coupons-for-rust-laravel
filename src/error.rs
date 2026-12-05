@@ -135,9 +135,9 @@ pub enum CouponsError {
         days: i64,
     },
 
-    /// A redeemer whose key isn't an integer: the redemption columns hold integer keys
-    /// (`COUPONS_KEY_TYPE=bigint`).
-    #[error("Only integer model keys are supported, [{}#{}] given.", .0.kind, .0.id)]
+    /// A redeemer whose key doesn't fit the redemption columns: integers by default
+    /// (`COUPONS_KEY_TYPE=bigint`), UUIDs or ULIDs with the `uuid-keys` / `ulid-keys` feature.
+    #[error("Only {} model keys are supported, [{}#{}] given.", crate::keys::described(), .0.kind, .0.id)]
     #[status(422)]
     UnsupportedKey(ModelRef),
 

@@ -123,3 +123,31 @@ fn an_invalid_alphabet_reads_as_invalid_in_the_summary() {
     config.code_charset = "ab".into();
     assert!(config.validate().is_ok());
 }
+
+#[test]
+fn reading_the_settings_outside_an_application_is_an_error() {
+    let error = CouponsConfig::current().expect_err("no application");
+    assert!(error.to_string().contains("running application"), "{error}");
+}
+
+#[test]
+fn the_key_type_must_be_the_one_this_build_stores() {
+    let mut config = CouponsConfig {
+        run_migrations: true,
+        key_type: coupons_for_rust_laravel::redeemer_key_type().into(),
+        default_currency: "USD".into(),
+        track_redeemers: true,
+        code_length: "6".into(),
+        code_charset: String::new(),
+        route_key: "code".into(),
+    };
+    assert!(config.validate().is_ok());
+    let other = if coupons_for_rust_laravel::redeemer_key_type() == "uuid" {
+        "ulid"
+    } else {
+        "uuid"
+    };
+    config.key_type = other.into();
+    let error = config.validate().expect_err("another key type").to_string();
+    assert!(error.contains("the type this build stores"), "{error}");
+}

@@ -32,6 +32,10 @@ mysql = [
     "package-toolkit-for-rust-laravel/mysql",
     "money-for-rust-laravel/mysql",
 ]
+## Redeemer models keyed by UUID (`COUPONS_KEY_TYPE=uuid`) instead of an integer.
+uuid-keys = []
+## Redeemer models keyed by ULID (`COUPONS_KEY_TYPE=ulid`) instead of an integer.
+ulid-keys = []
 
 [package.metadata.docs.rs]
 features = ["sqlite"]

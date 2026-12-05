@@ -5,9 +5,10 @@ use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
 use money_for_rust_laravel::{InvalidMoneyValue, Money, MoneyColumns, MoneyError};
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::{CouponsError, Result};
+use crate::keys::{self, RedeemerId};
 use crate::models::Coupon;
 
 /// One tracked redemption (`coupon_redemptions`): who redeemed which coupon, and what it took
@@ -21,8 +22,8 @@ pub struct CouponRedemption {
     pub coupon_id: i64,
     /// The redeemer's morph type (the host's morph alias or type name, never a Rust path).
     pub redeemer_type: Option<String>,
-    /// The redeemer's key.
-    pub redeemer_id: Option<i64>,
+    /// The redeemer's key: an integer, or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature.
+    pub redeemer_id: Option<RedeemerId>,
     /// What the redemption took off, in minor units of `currency`.
     pub amount_discounted: Decimal,
     /// The discount's currency code.
@@ -46,7 +47,7 @@ impl CouponRedemption {
     ///
     /// # Errors
     ///
-    /// [`CouponsError::UnsupportedKey`] for a non-integer key.
+    /// [`CouponsError::UnsupportedKey`] for a key that doesn't fit the build's key type.
     pub fn of(redeemer: &ModelRef) -> Result<Builder<Self>> {
         let id = redeemer_key(redeemer)?;
         Ok(Self::query()
@@ -58,10 +59,10 @@ impl CouponRedemption {
     /// The redeemer as a `{type, id}` reference.
     #[must_use]
     pub fn redeemer(&self) -> Option<ModelRef> {
-        match (&self.redeemer_type, self.redeemer_id) {
+        match (&self.redeemer_type, &self.redeemer_id) {
             (Some(kind), Some(id)) => Some(ModelRef {
                 kind: kind.clone(),
-                id: RefKey::Int(id),
+                id: keys::to_ref(id),
             }),
             _ => None,
         }
@@ -94,12 +95,9 @@ impl CouponRedemption {
     }
 }
 
-/// The redeemer's integer key: the redemption columns hold `bigint` keys.
-pub(crate) fn redeemer_key(redeemer: &ModelRef) -> Result<i64> {
-    match &redeemer.id {
-        RefKey::Int(id) => Ok(*id),
-        RefKey::String(_) => Err(CouponsError::UnsupportedKey(redeemer.clone())),
-    }
+/// The redeemer's key as the redemption columns store it (`COUPONS_KEY_TYPE`).
+pub(crate) fn redeemer_key(redeemer: &ModelRef) -> Result<RedeemerId> {
+    keys::parse(&redeemer.id).ok_or_else(|| CouponsError::UnsupportedKey(redeemer.clone()))
 }
 
 /// Builds redemption rows like the PHP factory: a discount of 1.00–10.00 EUR. Name the coupon
@@ -112,7 +110,7 @@ impl CouponRedemptionFactory {
         create!(CouponRedemption {
             coupon_id: 0_i64,
             redeemer_type: None::<String>,
-            redeemer_id: None::<i64>,
+            redeemer_id: None::<RedeemerId>,
             amount_discounted: Decimal::from(fake.number(100_i64..=1000)),
             currency: "EUR",
         })
@@ -125,14 +123,11 @@ impl CouponRedemptionFactory {
         self.state(move |row, _| row.coupon_id(id))
     }
 
-    /// By `redeemer`.
+    /// By `redeemer`. A key that doesn't fit the build's key type is stored as no key.
     #[must_use]
     pub fn by(self, redeemer: &ModelRef) -> Self {
         let kind = redeemer.kind.clone();
-        let id = match &redeemer.id {
-            RefKey::Int(id) => Some(*id),
-            RefKey::String(_) => None,
-        };
+        let id = keys::parse(&redeemer.id);
         self.state(move |row, _| row.redeemer_type(Some(kind.clone())).redeemer_id(id))
     }
 }

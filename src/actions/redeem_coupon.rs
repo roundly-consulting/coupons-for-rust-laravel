@@ -42,7 +42,7 @@ impl RedeemCoupon {
             price,
             redeemer,
         } = input;
-        let track = CouponsConfig::current().track_redeemers;
+        let track = CouponsConfig::current()?.track_redeemers;
         if track && let Some(redeemer) = &redeemer {
             redeemer_key(redeemer)?;
         }

@@ -100,6 +100,20 @@ async fn prune_soft_deletes_by_default_and_force_purges(app: Application) -> lar
     Ok(())
 }
 
+/// A window reaching before 1000-01-01 can't be bound on PostgreSQL or MySQL, and nothing
+/// expired that long ago: it prunes nothing.
+#[laravel::test(app = common::create)]
+async fn a_window_past_the_databases_range_prunes_nothing(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let mut old = Coupon::factory().active().percentage(1000).create().await?;
+    old.expire(Some(days_ago(40))).await?;
+
+    assert_eq!(coupons().await?.prune(3_000_000, false).await?, 0);
+    assert_eq!(coupons().await?.prune(3_000_000, true).await?, 0);
+    assert_eq!(Coupon::live().count().await?, 1);
+    Ok(())
+}
+
 #[laravel::test(app = common::create)]
 async fn the_scopes_match_the_php_twin(app: Application) -> laravel::Result<()> {
     let _ = &app;

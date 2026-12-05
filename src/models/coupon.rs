@@ -404,7 +404,7 @@ impl Coupon {
     /// As [`usage_by`](Self::usage_by).
     pub async fn is_at_maximum_usage_for(&self, redeemer: &ModelRef) -> Result<bool> {
         Ok(self.max_usage_per_redeemer > 0
-            && CouponsConfig::current().track_redeemers
+            && CouponsConfig::current()?.track_redeemers
             && self.usage_by(redeemer).await? >= self.max_usage_per_redeemer)
     }
 
@@ -414,7 +414,7 @@ impl Coupon {
     ///
     /// As [`usage_by`](Self::usage_by).
     pub async fn remaining_usage_for(&self, redeemer: &ModelRef) -> Result<Option<i64>> {
-        if !CouponsConfig::current().track_redeemers || self.max_usage_per_redeemer <= 0 {
+        if !CouponsConfig::current()?.track_redeemers || self.max_usage_per_redeemer <= 0 {
             return Ok(None);
         }
         Ok(Some(
@@ -538,8 +538,9 @@ fn bothify(mut number: u64) -> String {
     code
 }
 
+/// `COUPONS_CURRENCY` for a factory state; `USD`, its default, outside an application.
 fn default_currency() -> String {
-    CouponsConfig::current().default_currency()
+    CouponsConfig::current().map_or_else(|_| "USD".to_owned(), |config| config.default_currency())
 }
 
 fn minor(money: &Money) -> Decimal {
