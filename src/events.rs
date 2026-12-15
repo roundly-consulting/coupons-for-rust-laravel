@@ -3,8 +3,9 @@
 //!
 //! Every event but [`CouponRedemptionFailed`] waits for the outermost transaction to commit and
 //! is dropped with a rollback, as its PHP twin implements `ShouldDispatchAfterCommit`.
-//! [`CouponRedemptionFailed`] runs its listeners at once, inside a transaction too: the attempt
-//! happened whether or not anything commits.
+//! [`CouponRedemptionFailed`] runs its listeners at once, inside a host's transaction too: the
+//! attempt happened whether or not anything commits. It fires after the redemption's own
+//! transaction ends, so its listeners' writes are not rolled back with the refusal.
 
 use laravel::event::Event;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
