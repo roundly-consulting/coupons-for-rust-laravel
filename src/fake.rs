@@ -432,8 +432,9 @@ impl CouponsApi for CouponsFake {
     }
 
     /// Records a success or, when the coupon would be refused, a failure; never refuses with an
-    /// error (but a redeemer key the build can't store is `UnsupportedKey`, as for real). A success carries the real discount and total and consumes a use; a refusal
-    /// carries a zero discount and the full price.
+    /// error (but a redeemer key the build can't store is `UnsupportedKey`, as for real). A
+    /// success carries the real discount and total and consumes a use; a refusal carries a zero
+    /// discount and the full price. The coupon counts the uses recorded here, this one included.
     async fn redeem(&self, coupon: CouponRef, price: Money, redeemer: Option<ModelRef>) -> Result<RedemptionResult> {
         guard::assert_redeemer(redeemer.as_ref())?;
         let coupon = self.resolve_or_make(coupon).await?;
@@ -442,7 +443,7 @@ impl CouponsApi for CouponsFake {
             None => coupon.discount_for(&price)?,
             Some(_) => Money::zero(price.currency())?,
         };
-        let result = RedemptionResult {
+        let mut result = RedemptionResult {
             total: price.subtract(&discount)?,
             discount,
             free_shipping: coupon.is_free_shipping(),
@@ -451,15 +452,20 @@ impl CouponsApi for CouponsFake {
         };
         let track = CouponsConfig::current()?.track_redeemers;
         let mut state = self.state();
+        let key = usage_key(&result.coupon);
         if let Some(reason) = reason {
+            result.coupon.usage += state.usage.get(&key).copied().unwrap_or(0);
             state.failed.push(FailedRedemption {
                 code: result.coupon.code.clone(),
                 reason,
             });
             return Ok(result);
         }
+        // The coupon as it stands after this use, as the real redemption returns it.
+        let used = state.usage.entry(key).or_default();
+        *used += 1;
+        result.coupon.usage += *used;
         state.redeemed.push(result.clone());
-        *state.usage.entry(usage_key(&result.coupon)).or_default() += 1;
         if track && let Some(redeemer) = &redeemer {
             *state
                 .usage_by_redeemer

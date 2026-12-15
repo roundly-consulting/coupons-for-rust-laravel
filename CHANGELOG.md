@@ -53,3 +53,6 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 - A negative `max_discount` is refused at creation (`NegativeMaxDiscount`, real and fake): it was
   stored, and `check()` called the coupon redeemable while every redemption failed with a money
   error. The PHP twin has the same fix (and the new message is in the wire golden).
+- `CouponsFake::redeem` returns the coupon with the uses recorded on the fake, this one included
+  (it returned the usage before the redemption: `usage` 0 and one use too many left). The PHP twin
+  has the same fix.
