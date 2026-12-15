@@ -50,3 +50,6 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
   `check`/`redeem` refuse a redeemer key the build can't store with `UnsupportedKey` while
   redeemers are tracked, as `redeem()` does, instead of calling it redeemable when the coupon has
   no per-redeemer cap. Rust-only: PHP has no build-time key type.
+- A negative `max_discount` is refused at creation (`NegativeMaxDiscount`, real and fake): it was
+  stored, and `check()` called the coupon redeemable while every redemption failed with a money
+  error. The PHP twin has the same fix (and the new message is in the wire golden).

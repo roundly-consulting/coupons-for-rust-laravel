@@ -259,6 +259,10 @@ async fn the_wire_matches_the_php_twin(app: Application) -> laravel::Result<()> 
         "fixed_without_currency": CouponsError::FixedWithoutCurrency { code: "TENOFF".into() }.to_string(),
         "percent_out_of_range": CouponsError::PercentOutOfRange { basis_points: 10001 }.to_string(),
         "negative_value": CouponsError::NegativeValue { value: -5 }.to_string(),
+        "negative_max_discount": CouponsError::NegativeMaxDiscount {
+            max_discount: Money::of_minor(-500, "EUR")?,
+        }
+        .to_string(),
         "invalid_charset": CouponsError::InvalidCharset {
             reason: "must contain at least 2 symbols".into(),
         }

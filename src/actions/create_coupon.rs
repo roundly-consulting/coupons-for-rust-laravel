@@ -57,7 +57,8 @@ impl CreateCoupon {
     /// # Errors
     ///
     /// - an invalid definition ([`CouponsError::BlankCode`], [`CouponsError::FixedWithoutCurrency`],
-    ///   [`CouponsError::NegativeValue`], [`CouponsError::PercentOutOfRange`]);
+    ///   [`CouponsError::NegativeValue`], [`CouponsError::PercentOutOfRange`],
+    ///   [`CouponsError::NegativeMaxDiscount`]);
     /// - a money `CurrencyMismatch` when the minimum spend or cap is in another currency than
     ///   the coupon;
     /// - [`CouponsError::InvalidCharset`] or [`CouponsError::CodeSpaceExhausted`] when a code

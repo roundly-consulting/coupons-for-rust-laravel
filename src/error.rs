@@ -108,6 +108,15 @@ pub enum CouponsError {
         value: i64,
     },
 
+    /// `InvalidCouponDefinition::negativeMaxDiscount()`: a cap below zero, which every redemption
+    /// would refuse.
+    #[error("A coupon's maximum discount cannot be negative, {max_discount} given.")]
+    #[status(422)]
+    NegativeMaxDiscount {
+        /// The cap given.
+        max_discount: Money,
+    },
+
     /// `InvalidCouponConfiguration::invalidCharset()`: the generated-code alphabet is unusable.
     /// The message never contains the alphabet: it is the key space of every generated code.
     #[error("Configuration value [coupons.code.charset] {reason}.")]

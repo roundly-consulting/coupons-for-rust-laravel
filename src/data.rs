@@ -181,7 +181,8 @@ impl CreateCoupon {
     /// # Errors
     ///
     /// [`CouponsError::BlankCode`], [`CouponsError::FixedWithoutCurrency`],
-    /// [`CouponsError::NegativeValue`] or [`CouponsError::PercentOutOfRange`].
+    /// [`CouponsError::NegativeValue`], [`CouponsError::PercentOutOfRange`] or
+    /// [`CouponsError::NegativeMaxDiscount`].
     pub fn assert_valid(&self, code: &str) -> Result<()> {
         if code.is_empty() {
             return Err(CouponsError::BlankCode);
@@ -197,6 +198,13 @@ impl CreateCoupon {
         if self.kind == DiscountType::Percentage && !(0..=10_000).contains(&self.value) {
             return Err(CouponsError::PercentOutOfRange {
                 basis_points: self.value,
+            });
+        }
+        if let Some(cap) = &self.max_discount
+            && cap.is_negative()
+        {
+            return Err(CouponsError::NegativeMaxDiscount {
+                max_discount: cap.clone(),
             });
         }
         Ok(())

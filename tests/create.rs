@@ -79,6 +79,25 @@ async fn invalid_definitions_are_refused(app: Application) -> laravel::Result<()
         .await;
     assert!(matches!(negative, Err(CouponsError::NegativeValue { value: -5 })));
 
+    // A negative cap would pass `check()` and then fail every redemption.
+    let negative_cap = api
+        .create(CreateCoupon::percentage(&Percentage::of(10)?)?.max_discount(eur(-500)))
+        .await;
+    assert_eq!(
+        negative_cap.expect_err("refused").to_string(),
+        "A coupon's maximum discount cannot be negative, -5.00 EUR given."
+    );
+    let fake = coupons_for_rust_laravel::CouponsFake::new();
+    let faked = coupons_for_rust_laravel::CouponsApi::create(
+        &fake,
+        CreateCoupon::percentage(&Percentage::of(10)?)?.max_discount(eur(-1)),
+    )
+    .await;
+    assert!(
+        matches!(faked, Err(CouponsError::NegativeMaxDiscount { .. })),
+        "{faked:?}"
+    );
+
     for basis_points in [-1, 10_001] {
         let out_of_range = api
             .create(CreateCoupon::new(DiscountType::Percentage, basis_points))
