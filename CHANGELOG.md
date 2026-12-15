@@ -43,3 +43,6 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 - A listener failing on `CouponRedeemed`, `CouponExhausted`, `CouponCreated` or `CouponRevoked` is
   reported instead of failing a redemption, creation or revocation that is already stored.
 - A prune window reaching before 1000-01-01 prunes nothing instead of failing on PostgreSQL/MySQL.
+- A refused redemption fires `CouponRedemptionFailed` after its transaction ends, so a listener's
+  writes are no longer rolled back (they were, for every reason but an unknown code), and a failing
+  listener is reported instead of replacing the refusal error. The PHP twin has the same fix.

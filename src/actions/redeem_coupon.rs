@@ -29,7 +29,8 @@ impl RedeemCoupon {
     /// Redeems the coupon against the price, for the redeemer when one is named: increments the
     /// usage (`usage = usage + 1`), records a redemption row while redeemers are tracked, and
     /// fires [`CouponRedeemed`] (and [`CouponExhausted`] on the last use) after the commit. A
-    /// refusal fires [`CouponRedemptionFailed`] at once and returns the matching error.
+    /// refusal ends the transaction without a write, then fires [`CouponRedemptionFailed`] (a
+    /// failing listener is reported) and returns the matching error.
     ///
     /// # Errors
     ///
@@ -48,19 +49,28 @@ impl RedeemCoupon {
         }
         let id = resolve_id(&coupon, redeemer.as_ref()).await?;
         let describe = coupon.describe().to_owned();
-        transaction(async move || {
+        let named = redeemer.clone();
+        // A refusal leaves the transaction as a value: it ends without a write, and
+        // `CouponRedemptionFailed` runs after it, so its listeners' writes are never rolled back.
+        let outcome = transaction(async move || {
             let Some(mut coupon) = Coupon::live()
                 .filter(Coupon::id.eq(id))
                 .lock_for_update()
                 .first()
                 .await?
             else {
-                fail(describe.clone(), RedemptionFailureReason::NotFound, redeemer.clone()).await?;
-                return Err(CouponsError::NotFound { code: describe });
+                return Ok(Outcome::Refused {
+                    code: describe.clone(),
+                    reason: RedemptionFailureReason::NotFound,
+                    error: CouponsError::NotFound { code: describe },
+                });
             };
             if let Some(reason) = guard::first_failure(&coupon, Some(&price), redeemer.as_ref()).await? {
-                fail(coupon.code.clone(), reason, redeemer.clone()).await?;
-                return Err(guard::error_for(&coupon, reason, &price));
+                return Ok(Outcome::Refused {
+                    code: coupon.code.clone(),
+                    reason,
+                    error: guard::error_for(&coupon, reason, &price),
+                });
             }
             let discount = coupon.discount_for(&price)?;
             let total = price.subtract(&discount)?;
@@ -87,10 +97,27 @@ impl RedeemCoupon {
             if coupon.max_usage > 0 && coupon.usage == coupon.max_usage {
                 CouponExhausted { coupon }.dispatch().await?;
             }
-            Ok(result)
+            Ok(Outcome::Redeemed(Box::new(result)))
         })
-        .await
+        .await?;
+        match outcome {
+            Outcome::Redeemed(result) => Ok(*result),
+            Outcome::Refused { code, reason, error } => {
+                fail(code, reason, named).await;
+                Err(error)
+            }
+        }
     }
+}
+
+/// What the redemption's transaction decided.
+enum Outcome {
+    Redeemed(Box<RedemptionResult>),
+    Refused {
+        code: String,
+        reason: RedemptionFailureReason,
+        error: CouponsError,
+    },
 }
 
 /// The key of the coupon to lock: a row's own, or the live coupon holding the code.
@@ -102,15 +129,18 @@ async fn resolve_id(coupon: &CouponRef, redeemer: Option<&ModelRef>) -> Result<i
                 return Ok(coupon.id);
             }
             let code = codes::normalize(code);
-            fail(code.clone(), RedemptionFailureReason::NotFound, redeemer.cloned()).await?;
+            fail(code.clone(), RedemptionFailureReason::NotFound, redeemer.cloned()).await;
             Err(CouponsError::NotFound { code })
         }
     }
 }
 
-async fn fail(code: String, reason: RedemptionFailureReason, redeemer: Option<ModelRef>) -> Result<()> {
-    CouponRedemptionFailed { code, reason, redeemer }.dispatch().await?;
-    Ok(())
+/// Reports the refusal. A failing listener is reported, never returned: the caller gets the
+/// refusal it asked about, not the listener's error.
+async fn fail(code: String, reason: RedemptionFailureReason, redeemer: Option<ModelRef>) {
+    if let Err(error) = (CouponRedemptionFailed { code, reason, redeemer }).dispatch().await {
+        laravel::report(error);
+    }
 }
 
 async fn record(coupon: &Coupon, discount: &Money, redeemer: &ModelRef) -> Result<()> {
