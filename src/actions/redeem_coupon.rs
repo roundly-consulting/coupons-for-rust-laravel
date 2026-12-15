@@ -44,9 +44,7 @@ impl RedeemCoupon {
             redeemer,
         } = input;
         let track = CouponsConfig::current()?.track_redeemers;
-        if track && let Some(redeemer) = &redeemer {
-            redeemer_key(redeemer)?;
-        }
+        guard::assert_redeemer(redeemer.as_ref())?;
         let id = resolve_id(&coupon, redeemer.as_ref()).await?;
         let describe = coupon.describe().to_owned();
         let named = redeemer.clone();

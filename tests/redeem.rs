@@ -310,10 +310,36 @@ async fn a_string_keyed_redeemer_is_refused_while_tracking(app: Application) -> 
         id: package_toolkit_for_rust_laravel::reference::RefKey::String("abc".into()),
     };
     let error = coupon_code("SUMMER")
-        .redeem(eur(100), Some(guest))
+        .redeem(eur(100), Some(guest.clone()))
         .await
         .expect_err("refused");
     assert!(matches!(error, CouponsError::UnsupportedKey(_)));
+    // `check()` and everything built on it refuse the key alike, though the coupon has no
+    // per-redeemer cap: it never answers "redeemable" for a redemption that would fail.
+    let checked = coupon_code("SUMMER").check(None, Some(guest.clone())).await;
+    assert!(matches!(checked, Err(CouponsError::UnsupportedKey(_))), "{checked:?}");
+    let unknown = coupon_code("NOPE").check(None, Some(guest.clone())).await;
+    assert!(matches!(unknown, Err(CouponsError::UnsupportedKey(_))), "{unknown:?}");
+    let summer = Coupon::live()
+        .filter(Coupon::with_code("SUMMER"))
+        .first()
+        .await?
+        .expect("live");
+    let redeemable = summer.is_redeemable_by(Some(&guest), None).await;
+    assert!(
+        matches!(redeemable, Err(CouponsError::UnsupportedKey(_))),
+        "{redeemable:?}"
+    );
+    Ok(())
+}
+
+#[laravel::test(app = common::create_untracked)]
+async fn a_string_keyed_redeemer_is_fine_while_untracked(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    summer().await?;
+    let guest = ModelRef::new("Guest", "abc");
+    assert_eq!(coupon_code("SUMMER").check(None, Some(guest.clone())).await?, None);
+    coupon_code("SUMMER").redeem(eur(100), Some(guest)).await?;
     Ok(())
 }
 

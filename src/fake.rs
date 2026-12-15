@@ -422,6 +422,7 @@ impl CouponsApi for CouponsFake {
         price: Option<Money>,
         redeemer: Option<ModelRef>,
     ) -> Result<Option<RedemptionFailureReason>> {
+        guard::assert_redeemer(redeemer.as_ref())?;
         let coupon = self.resolve_or_make(coupon).await?;
         self.failure_for(&coupon, price.as_ref(), redeemer.as_ref()).await
     }
@@ -431,9 +432,10 @@ impl CouponsApi for CouponsFake {
     }
 
     /// Records a success or, when the coupon would be refused, a failure; never refuses with an
-    /// error. A success carries the real discount and total and consumes a use; a refusal
+    /// error (but a redeemer key the build can't store is `UnsupportedKey`, as for real). A success carries the real discount and total and consumes a use; a refusal
     /// carries a zero discount and the full price.
     async fn redeem(&self, coupon: CouponRef, price: Money, redeemer: Option<ModelRef>) -> Result<RedemptionResult> {
+        guard::assert_redeemer(redeemer.as_ref())?;
         let coupon = self.resolve_or_make(coupon).await?;
         let reason = self.failure_for(&coupon, Some(&price), redeemer.as_ref()).await?;
         let discount = match reason {

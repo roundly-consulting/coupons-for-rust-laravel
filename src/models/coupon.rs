@@ -427,7 +427,8 @@ impl Coupon {
     ///
     /// # Errors
     ///
-    /// A database error.
+    /// A database error, or [`CouponsError::UnsupportedKey`] for a redeemer key that doesn't fit
+    /// the build while redeemers are tracked.
     pub async fn is_redeemable_by(&self, redeemer: Option<&ModelRef>, price: Option<&Money>) -> Result<bool> {
         Ok(api()
             .await?

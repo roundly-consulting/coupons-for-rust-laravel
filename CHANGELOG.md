@@ -46,3 +46,7 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 - A refused redemption fires `CouponRedemptionFailed` after its transaction ends, so a listener's
   writes are no longer rolled back (they were, for every reason but an unknown code), and a failing
   listener is reported instead of replacing the refusal error. The PHP twin has the same fix.
+- `check()` (and `Coupon::is_redeemable_by`, the handle and the `Redeemable` rule) and the fake's
+  `check`/`redeem` refuse a redeemer key the build can't store with `UnsupportedKey` while
+  redeemers are tracked, as `redeem()` does, instead of calling it redeemable when the coupon has
+  no per-redeemer cap. Rust-only: PHP has no build-time key type.

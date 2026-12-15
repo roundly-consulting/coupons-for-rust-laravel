@@ -5,9 +5,23 @@
 use money_for_rust_laravel::Money;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
+use crate::config::CouponsConfig;
 use crate::enums::RedemptionFailureReason;
 use crate::error::{CouponsError, Result};
 use crate::models::Coupon;
+use crate::models::coupon_redemption::redeemer_key;
+
+/// Refuses a named redeemer whose key doesn't fit the build's redemption columns while redeemers
+/// are tracked ([`CouponsError::UnsupportedKey`]), whatever the coupon's per-redeemer cap: `check()`
+/// never calls a redemption that would fail redeemable.
+pub(crate) fn assert_redeemer(redeemer: Option<&ModelRef>) -> Result<()> {
+    if let Some(redeemer) = redeemer
+        && CouponsConfig::current()?.track_redeemers
+    {
+        redeemer_key(redeemer)?;
+    }
+    Ok(())
+}
 
 /// The first failing reason in canonical order, or `None` when the coupon is redeemable. No
 /// price skips the currency and minimum-spend checks; no redeemer skips the per-redeemer cap. A

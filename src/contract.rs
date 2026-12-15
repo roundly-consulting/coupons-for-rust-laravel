@@ -54,7 +54,9 @@ pub trait CouponsApi: Send + Sync {
     ///
     /// # Errors
     ///
-    /// A database error or an unreadable money column; a refusal is never an error here.
+    /// A database error, an unreadable money column, or [`CouponsError::UnsupportedKey`] for a
+    /// redeemer key that doesn't fit the build while redeemers are tracked (redemption refuses it
+    /// too); a refusal is never an error here.
     async fn check(
         &self,
         coupon: CouponRef,

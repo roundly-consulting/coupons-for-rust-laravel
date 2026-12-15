@@ -25,13 +25,16 @@ impl CheckCoupon {
     ///
     /// # Errors
     ///
-    /// A database error, an unreadable money column, or a non-integer redeemer key.
+    /// A database error, an unreadable money column, or
+    /// [`CouponsError::UnsupportedKey`](crate::CouponsError::UnsupportedKey) for a redeemer whose
+    /// key doesn't fit the build while redeemers are tracked (as redemption refuses it).
     pub async fn execute(
         &self,
         coupon: &CouponRef,
         price: Option<&Money>,
         redeemer: Option<&ModelRef>,
     ) -> Result<Option<RedemptionFailureReason>> {
+        guard::assert_redeemer(redeemer)?;
         let found;
         let coupon = match coupon {
             CouponRef::Model(coupon) => coupon.as_ref(),

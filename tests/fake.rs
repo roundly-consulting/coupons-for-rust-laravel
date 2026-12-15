@@ -147,6 +147,23 @@ async fn uses_are_consumed_like_the_real_manager(app: Application) -> laravel::R
 }
 
 #[laravel::test(app = common::create)]
+async fn a_redeemer_key_the_build_cannot_store_is_refused_like_the_real_manager(
+    app: Application,
+) -> laravel::Result<()> {
+    let fake = fake(&app);
+    let api = coupons().await?;
+    api.create(CreateCoupon::free_shipping().code("OPEN")).await?;
+    let guest = ModelRef::new("Guest", "abc");
+
+    let checked = api.check("OPEN".into(), None, Some(guest.clone())).await;
+    assert!(matches!(checked, Err(CouponsError::UnsupportedKey(_))), "{checked:?}");
+    let redeemed = api.redeem("OPEN".into(), eur(100), Some(guest)).await;
+    assert!(matches!(redeemed, Err(CouponsError::UnsupportedKey(_))), "{redeemed:?}");
+    fake.assert_nothing_redeemed();
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn faked_coupons_keep_their_lock_minimum_and_cap(app: Application) -> laravel::Result<()> {
     let _fake = fake(&app);
     let api = coupons().await?;
