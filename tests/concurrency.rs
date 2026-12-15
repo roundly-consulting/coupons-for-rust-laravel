@@ -134,3 +134,55 @@ async fn concurrent_creates_of_one_code_leave_one_live_coupon(app: Application) 
     assert_eq!(Coupon::query().count().await?, 1);
     Ok(())
 }
+
+fn create_snapshot() -> Application {
+    create_shared("snapshot")
+}
+
+/// MySQL's REPEATABLE READ: a host transaction that read before the redemption sees an old
+/// snapshot in plain reads, though the coupon row it locks is current. The per-redeemer count must
+/// read the current rows too, or a redemption committed meanwhile is missed.
+#[laravel::test(app = create_snapshot)]
+async fn a_host_snapshot_never_hides_a_redemption_committed_meanwhile(app: Application) -> laravel::Result<()> {
+    if common::is_sqlite() {
+        return Ok(()); // SQLite's database lock never lets the two overlap
+    }
+    app.command("migrate:fresh --force").await.assert_successful();
+    let ada = ModelRef::of(&create!(Customer { name: "Ada" }).await?);
+    let coupon = Coupon::factory()
+        .active()
+        .percentage(1000)
+        .max_usage_per_redeemer(1)
+        .create()
+        .await?;
+    let (read, read_done) = tokio::sync::oneshot::channel::<()>();
+    let (other, other_done) = tokio::sync::oneshot::channel::<()>();
+
+    let host = {
+        let ada = ada.clone();
+        let code = coupon.code.clone();
+        laravel::task::spawn(async move {
+            laravel::db::transaction(async move |_| {
+                // The host's own read first: MySQL takes the transaction's snapshot here.
+                CouponRedemption::query().count().await?;
+                let _ = read.send(());
+                let _ = other_done.await;
+                Ok(coupon_code(code.as_str())
+                    .redeem(Money::of_minor(1000, "EUR")?, Some(ada))
+                    .await)
+            })
+            .await
+        })
+    };
+    let _ = read_done.await;
+    redeem(coupon.id, ada.clone()).await?;
+    let _ = other.send(());
+
+    let outcome = host.await??;
+    assert!(
+        matches!(outcome, Err(CouponsError::AlreadyRedeemed { .. })),
+        "{outcome:?}"
+    );
+    assert_eq!(CouponRedemption::query().count().await?, 1);
+    Ok(())
+}

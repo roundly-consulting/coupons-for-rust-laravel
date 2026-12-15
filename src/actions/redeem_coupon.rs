@@ -63,7 +63,7 @@ impl RedeemCoupon {
                     error: CouponsError::NotFound { code: describe },
                 });
             };
-            if let Some(reason) = guard::first_failure(&coupon, Some(&price), redeemer.as_ref()).await? {
+            if let Some(reason) = guard::redemption_failure(&coupon, &price, redeemer.as_ref()).await? {
                 return Ok(Outcome::Refused {
                     code: coupon.code.clone(),
                     reason,

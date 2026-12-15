@@ -59,3 +59,7 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 - A generated code another writer takes between the free-code check and the insert is drawn again
   (up to `MAX_CODE_ATTEMPTS` inserts, then `CodeSpaceExhausted`) instead of failing with
   `CodeTaken` for a code the caller never gave. The PHP twin has the same fix.
+- The per-redeemer cap reads the redeemer's rows with a shared lock while redeeming, so inside a
+  host's MySQL transaction (REPEATABLE READ) that already read, a redemption committed meanwhile
+  is counted instead of missed from the old snapshot (two could pass a cap of one). The PHP twin
+  has the same fix.

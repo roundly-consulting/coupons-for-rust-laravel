@@ -42,6 +42,24 @@ pub(crate) async fn first_failure(
     Ok(None)
 }
 
+/// [`first_failure`] for the redemption itself, under the coupon's row lock: the per-redeemer cap
+/// counts the redeemer's rows as they are now, never a host transaction's older snapshot.
+pub(crate) async fn redemption_failure(
+    coupon: &Coupon,
+    price: &Money,
+    redeemer: Option<&ModelRef>,
+) -> Result<Option<RedemptionFailureReason>> {
+    if let Some(reason) = static_failure(coupon, Some(price))? {
+        return Ok(Some(reason));
+    }
+    if let Some(redeemer) = redeemer
+        && coupon.is_at_maximum_usage_for_now(redeemer).await?
+    {
+        return Ok(Some(RedemptionFailureReason::AlreadyRedeemed));
+    }
+    Ok(None)
+}
+
 /// Every check but the per-redeemer cap (the one that reads the database).
 pub(crate) fn static_failure(coupon: &Coupon, price: Option<&Money>) -> Result<Option<RedemptionFailureReason>> {
     if coupon.trashed() {

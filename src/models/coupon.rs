@@ -408,6 +408,30 @@ impl Coupon {
             && self.usage_by(redeemer).await? >= self.max_usage_per_redeemer)
     }
 
+    /// [`is_at_maximum_usage_for`](Self::is_at_maximum_usage_for) for the redemption, under the
+    /// coupon's row lock: the redeemer's rows are read with a shared lock, so they are the rows
+    /// as they are now. A plain read inside a host's MySQL transaction (REPEATABLE READ) sees the
+    /// snapshot of its first read and misses a redemption committed since. PostgreSQL refuses a
+    /// lock with an aggregate, so the keys are read (no more than the cap) and counted here.
+    pub(crate) async fn is_at_maximum_usage_for_now(&self, redeemer: &ModelRef) -> Result<bool> {
+        let Ok(cap) = u64::try_from(self.max_usage_per_redeemer) else {
+            return Ok(false);
+        };
+        if cap == 0 || !CouponsConfig::current()?.track_redeemers {
+            return Ok(false);
+        }
+        let id = redeemer_key(redeemer)?;
+        let rows: Vec<i64> = self
+            .redemptions()
+            .filter(CouponRedemption::redeemer_type.eq(Some(redeemer.kind.clone())))
+            .filter(CouponRedemption::redeemer_id.eq(Some(id)))
+            .shared_lock()
+            .limit(cap)
+            .pluck(CouponRedemption::id)
+            .await?;
+        Ok(rows.len() as u64 >= cap)
+    }
+
     /// Redemptions `redeemer` has left; `None` when tracking is off or the cap is unlimited.
     ///
     /// # Errors
