@@ -63,7 +63,7 @@ impl CreateCoupon {
     ///   the coupon;
     /// - [`CouponsError::InvalidCharset`] or [`CouponsError::CodeSpaceExhausted`] when a code
     ///   must be generated (a generated code another writer takes before the insert is drawn
-    ///   again, up to [`MAX_CODE_ATTEMPTS`] inserts);
+    ///   again, up to ten inserts);
     /// - [`CouponsError::CodeTaken`] when a live coupon holds the explicit code (a code only
     ///   pruned coupons hold is free to reuse).
     pub async fn execute(&self, data: data::CreateCoupon, quiet: bool) -> Result<Coupon> {
