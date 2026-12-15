@@ -56,3 +56,6 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 - `CouponsFake::redeem` returns the coupon with the uses recorded on the fake, this one included
   (it returned the usage before the redemption: `usage` 0 and one use too many left). The PHP twin
   has the same fix.
+- A generated code another writer takes between the free-code check and the insert is drawn again
+  (up to `MAX_CODE_ATTEMPTS` inserts, then `CodeSpaceExhausted`) instead of failing with
+  `CodeTaken` for a code the caller never gave. The PHP twin has the same fix.

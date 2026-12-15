@@ -203,6 +203,50 @@ async fn generated_codes_follow_the_configured_format(app: Application) -> larav
     Ok(())
 }
 
+#[laravel::test(app = common::create)]
+async fn a_generated_code_that_loses_the_insert_race_is_drawn_again(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    if !common::is_sqlite() {
+        return Ok(()); // the race is staged with a SQLite trigger
+    }
+    // Another writer takes the first candidate between the free-code check and the insert.
+    laravel::db::default_connection()?
+        .query(laravel::db::sqlx::AssertSqlSafe(
+            "CREATE TRIGGER take_the_code BEFORE INSERT ON coupons WHEN NEW.code = 'AAAAAA' \
+             BEGIN INSERT INTO coupons (code, value) VALUES ('AAAAAA', 0); END"
+                .to_owned(),
+        ))
+        .unprepared()
+        .await?;
+    let picks = std::sync::atomic::AtomicUsize::new(0);
+    // The first candidate is AAAAAA, every later one BBBBBB.
+    let picker =
+        Create::with_picker(move |_| usize::from(picks.fetch_add(1, std::sync::atomic::Ordering::Relaxed) >= 6));
+
+    let coupon = picker.execute(CreateCoupon::free_shipping(), true).await?;
+
+    assert_eq!(coupon.code, "BBBBBB");
+
+    // A writer that wins every race: the attempts are bounded.
+    laravel::db::default_connection()?
+        .query(laravel::db::sqlx::AssertSqlSafe(
+            "CREATE TRIGGER take_every_code BEFORE INSERT ON coupons WHEN NEW.value = 1 \
+             BEGIN INSERT INTO coupons (code, value) VALUES (NEW.code, 0); END"
+                .to_owned(),
+        ))
+        .unprepared()
+        .await?;
+    let lost = Create::new()
+        .execute(CreateCoupon::new(DiscountType::Percentage, 1), true)
+        .await;
+    assert!(
+        matches!(lost, Err(CouponsError::CodeSpaceExhausted { attempts: 10 })),
+        "{lost:?}"
+    );
+    assert_eq!(Coupon::query().count().await?, 1);
+    Ok(())
+}
+
 fn create_custom_format() -> Application {
     common::configure_with(&[("COUPONS_CODE_LENGTH", "8"), ("COUPONS_CODE_CHARSET", "äöü")]).create()
 }

@@ -167,8 +167,15 @@ async fn a_redeemer_key_the_build_cannot_store_is_refused_like_the_real_manager(
 async fn a_faked_redemption_returns_the_coupon_after_the_use(app: Application) -> laravel::Result<()> {
     let _fake = fake(&app);
     let api = coupons().await?;
-    api.create(CreateCoupon::free_shipping().code("TWICE").max_usage(2)).await?;
-    let row = Coupon::factory().active().percentage(1000).max_usage(3).usage(1).create().await?;
+    api.create(CreateCoupon::free_shipping().code("TWICE").max_usage(2))
+        .await?;
+    let row = Coupon::factory()
+        .active()
+        .percentage(1000)
+        .max_usage(3)
+        .usage(1)
+        .create()
+        .await?;
 
     let first = api.redeem("TWICE".into(), eur(100), None).await?;
     assert_eq!((first.coupon.usage, first.coupon.remaining_usage()), (1, Some(1)));

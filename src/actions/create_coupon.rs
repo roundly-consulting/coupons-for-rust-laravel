@@ -62,47 +62,64 @@ impl CreateCoupon {
     /// - a money `CurrencyMismatch` when the minimum spend or cap is in another currency than
     ///   the coupon;
     /// - [`CouponsError::InvalidCharset`] or [`CouponsError::CodeSpaceExhausted`] when a code
-    ///   must be generated;
+    ///   must be generated (a generated code another writer takes before the insert is drawn
+    ///   again, up to [`MAX_CODE_ATTEMPTS`] inserts);
     /// - [`CouponsError::CodeTaken`] when a live coupon holds the explicit code (a code only
     ///   pruned coupons hold is free to reuse).
     pub async fn execute(&self, data: data::CreateCoupon, quiet: bool) -> Result<Coupon> {
-        let code = match &data.code {
+        let generated = data.code.is_none();
+        let mut code = match &data.code {
             None => self.unique_code().await?,
             Some(code) => codes::normalize(code),
         };
         data.assert_valid(&code)?;
-        if data.code.is_some() && Coupon::live().filter(Coupon::with_code(&code)).exists().await? {
+        if !generated && Coupon::live().filter(Coupon::with_code(&code)).exists().await? {
             return Err(CouponsError::CodeTaken { code });
         }
         let currency = data.locked_currency();
         let minimum_spend = shared_column("minimum_spend", data.minimum_spend.as_ref(), currency.as_ref())?;
         let max_discount = shared_column("max_discount", data.max_discount.as_ref(), currency.as_ref())?;
-        let insert = {
-            let code = code.clone();
-            let currency = currency.map(|currency| currency.code().to_owned());
-            async move || {
-                Ok(create!(Coupon {
-                    kind: data.kind,
-                    value: data.value,
-                    code: code,
-                    max_usage: data.max_usage,
-                    currency: currency,
-                    minimum_spend: minimum_spend,
-                    max_discount: max_discount,
-                })
-                .await?)
-            }
-        };
-        // A savepoint inside the host's transaction, so a lost race on the code leaves it usable
-        // on PostgreSQL; the unique index on live codes is the arbiter.
-        let coupon =
+        let currency = currency.map(|currency| currency.code().to_owned());
+        let mut attempts = 1;
+        let coupon = loop {
+            let insert = {
+                let code = code.clone();
+                let (currency, minimum_spend, max_discount) =
+                    (currency.clone(), minimum_spend.clone(), max_discount.clone());
+                let (kind, value, max_usage) = (data.kind, data.value, data.max_usage);
+                async move || {
+                    Ok(create!(Coupon {
+                        kind: kind,
+                        value: value,
+                        code: code,
+                        max_usage: max_usage,
+                        currency: currency,
+                        minimum_spend: minimum_spend,
+                        max_discount: max_discount,
+                    })
+                    .await?)
+                }
+            };
+            // A savepoint inside the host's transaction, so a lost race on the code leaves it
+            // usable on PostgreSQL; the unique index on live codes is the arbiter.
             match laravel::db::transaction(async move |_| insert().await.map_err(crate::error::framework)).await {
-                Ok(coupon) => coupon,
+                Ok(coupon) => break coupon,
+                // A generated code another writer took after the check: draw another one.
+                Err(error) if generated && laravel::db::is_unique_violation(&error) => {
+                    if attempts >= MAX_CODE_ATTEMPTS {
+                        return Err(CouponsError::CodeSpaceExhausted {
+                            attempts: MAX_CODE_ATTEMPTS,
+                        });
+                    }
+                    attempts += 1;
+                    code = self.unique_code().await?;
+                }
                 Err(error) if laravel::db::is_unique_violation(&error) => {
                     return Err(CouponsError::CodeTaken { code });
                 }
                 Err(error) => return Err(CouponsError::lift(error)),
-            };
+            }
+        };
         if !quiet {
             crate::actions::after_write(CouponCreated { coupon: coupon.clone() }.dispatch()).await;
         }
