@@ -38,6 +38,10 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 - `CouponsConfig::current()` returns a `Result`: an error outside a running application instead of
   a panic.
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- With `ulid-keys`, `RedeemerId` is the toolkit's `LowerUlid`: redeemer keys are bound and stored
+  lower case, as PHP's `HasUlids` writes them, so the per-redeemer cap counts the PHP twin's rows on
+  PostgreSQL and SQLite. A key given in upper case is the same redeemer; `redeemer()` reads it back
+  lower case.
 
 ### Fixed
 

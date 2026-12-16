@@ -10,9 +10,10 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 /// the `ulid-keys` / `uuid-keys` feature (`COUPONS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type RedeemerId = i64;
-/// The key of a redeemer (the `ulid-keys` feature).
+/// The key of a redeemer (the `ulid-keys` feature): the toolkit's `LowerUlid`, bound and stored
+/// lower case as PHP's `HasUlids` writes it, and read in either case.
 #[cfg(feature = "ulid-keys")]
-pub type RedeemerId = laravel::str::Ulid;
+pub type RedeemerId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// The key of a redeemer (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type RedeemerId = laravel::str::Uuid;

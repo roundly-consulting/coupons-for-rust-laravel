@@ -43,7 +43,12 @@ async fn a_string_keyed_redeemer_is_tracked_and_read_back(_app: Application) -> 
 
     let rows = CouponRedemption::of(&customer)?.get().await?;
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].redeemer(), Some(customer.clone()));
+    // Read back as stored: a UUID as given, a ULID lower case (the upper-case key is the same one).
+    let stored = ModelRef {
+        kind: "Customer".into(),
+        id: RefKey::String(key().to_lowercase()),
+    };
+    assert_eq!(rows[0].redeemer(), Some(stored));
     assert_eq!(coupon.usage_by(&customer).await?, 1);
     let again = coupon_code("ONCE")
         .redeem(Money::of_minor(1000, "EUR")?, Some(customer))
@@ -58,5 +63,45 @@ async fn a_string_keyed_redeemer_is_tracked_and_read_back(_app: Application) -> 
         .redeem(Money::of_minor(1000, "EUR")?, Some(integer))
         .await;
     assert!(matches!(refused, Err(CouponsError::UnsupportedKey(_))), "{refused:?}");
+    Ok(())
+}
+
+// Q28: a ULID redeemer key is bound and stored lower case, as PHP's `HasUlids` writes it, so the
+// rows the PHP twin wrote count towards the per-redeemer cap on PostgreSQL and SQLite; either
+// spelling names the same redeemer.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn ulid_redeemer_keys_are_stored_lower_case(_app: Application) -> laravel::Result<()> {
+    let coupon = Coupon::factory()
+        .active()
+        .percentage(1000)
+        .code("LOWER")
+        .max_usage_per_redeemer(1)
+        .create()
+        .await?;
+    let upper = ModelRef {
+        kind: "Customer".into(),
+        id: RefKey::String(key()),
+    };
+    let lower = ModelRef {
+        kind: "Customer".into(),
+        id: RefKey::String(key().to_lowercase()),
+    };
+
+    coupon_code("LOWER")
+        .redeem(Money::of_minor(1000, "EUR")?, Some(upper.clone()))
+        .await?;
+
+    let stored: Vec<String> = laravel::db::table("coupon_redemptions")
+        .select(["redeemer_id"])
+        .pluck("redeemer_id")
+        .await?;
+    assert_eq!(stored, vec![key().to_lowercase()]);
+    assert_eq!(coupon.usage_by(&lower).await?, 1);
+    assert_eq!(coupon.usage_by(&upper).await?, 1);
+    let again = coupon_code("LOWER")
+        .redeem(Money::of_minor(1000, "EUR")?, Some(lower))
+        .await;
+    assert!(matches!(again, Err(CouponsError::AlreadyRedeemed { .. })), "{again:?}");
     Ok(())
 }
