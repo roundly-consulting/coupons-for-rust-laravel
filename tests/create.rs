@@ -211,7 +211,7 @@ async fn a_generated_code_that_loses_the_insert_race_is_drawn_again(app: Applica
     }
     // Another writer takes the first candidate between the free-code check and the insert.
     laravel::db::default_connection()?
-        .query(laravel::db::sqlx::AssertSqlSafe(
+        .query(laravel::db::AssertSqlSafe(
             "CREATE TRIGGER take_the_code BEFORE INSERT ON coupons WHEN NEW.code = 'AAAAAA' \
              BEGIN INSERT INTO coupons (code, value) VALUES ('AAAAAA', 0); END"
                 .to_owned(),
@@ -229,7 +229,7 @@ async fn a_generated_code_that_loses_the_insert_race_is_drawn_again(app: Applica
 
     // A writer that wins every race: the attempts are bounded.
     laravel::db::default_connection()?
-        .query(laravel::db::sqlx::AssertSqlSafe(
+        .query(laravel::db::AssertSqlSafe(
             "CREATE TRIGGER take_every_code BEFORE INSERT ON coupons WHEN NEW.value = 1 \
              BEGIN INSERT INTO coupons (code, value) VALUES (NEW.code, 0); END"
                 .to_owned(),

@@ -26,7 +26,7 @@ redemption limits, per-redeemer caps, minimum spends and exact money math. The t
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2.
+Requires Rust 1.99 and Laravel Rust 0.3.
 
 ```bash
 cargo add coupons-for-rust-laravel

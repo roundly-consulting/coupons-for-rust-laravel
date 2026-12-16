@@ -34,11 +34,12 @@ where
 {
     let slot: Mutex<Option<T>> = Mutex::new(None);
     let kept = &slot;
-    let outcome = laravel::db::transaction_with_attempts(3, async move |_tx| {
+    // Boxed: laravel-rust 0.3's transaction futures are large (`clippy::large_futures`).
+    let outcome = Box::pin(laravel::db::transaction_with_attempts(3, async move |_tx| {
         let value = work().await.map_err(crate::error::framework)?;
         *kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(value);
         Ok(())
-    })
+    }))
     .await;
     let committed = || slot.lock().unwrap_or_else(PoisonError::into_inner).take();
     match outcome {

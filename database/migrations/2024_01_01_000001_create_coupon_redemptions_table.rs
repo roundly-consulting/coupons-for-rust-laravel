@@ -1,9 +1,9 @@
 //! One row per tracked redemption: who redeemed which coupon, and what it took off.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 use money_for_rust_laravel::{CurrencyColumn, MoneyBlueprint};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("coupon_redemptions", |table| {
             table.id();

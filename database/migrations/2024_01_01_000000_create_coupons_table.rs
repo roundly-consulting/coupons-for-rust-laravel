@@ -2,10 +2,10 @@
 //! while the row is live and is NULL once it is pruned, and a unique index lets NULLs repeat. So
 //! a pruned code can be issued again while the old row keeps its code and redemption history.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 use money_for_rust_laravel::{CurrencyColumn, MoneyBlueprint};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("coupons", |table| {
             table.id();

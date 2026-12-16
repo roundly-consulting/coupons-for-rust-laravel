@@ -37,6 +37,7 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
   redeemer 5, while `"05"`, `"+5"` and `" 5"` are `UnsupportedKey` (they were read as 5).
 - `CouponsConfig::current()` returns a `Result`: an error outside a running application instead of
   a panic.
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 
 ### Fixed
 
