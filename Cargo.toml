@@ -42,8 +42,8 @@ features = ["sqlite"]
 
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
-money-for-rust-laravel = { version = "0.1", path = "../money-for-rust-laravel" }
+package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
+money-for-rust-laravel = { version = "0.1" }
 icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
 rand = "0.10"
 serde = { version = "1", features = ["derive"] }
@@ -52,7 +52,7 @@ thiserror = "2"
 
 [dev-dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [lints.rust]
