@@ -26,7 +26,7 @@ redemption limits, per-redeemer caps, minimum spends and exact money math. The t
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add coupons-for-rust-laravel
@@ -37,7 +37,7 @@ Redeemers keyed by UUID or ULID turn on a feature in `Cargo.toml`:
 
 ```toml
 [dependencies]
-coupons-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] }   # or "ulid-keys"
+coupons-for-rust-laravel = { version = "0.2", features = ["uuid-keys"] }   # or "ulid-keys"
 ```
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and

@@ -4,6 +4,16 @@ All notable changes to `coupons-for-rust-laravel` are documented in this file. T
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`), `money-for-rust-laravel` 0.2 and
+  `package-toolkit-for-rust-laravel` 0.2.
+- **Breaking:** `RedeemerId` (the `ulid-keys` feature) is `laravel::str::Ulid` instead of the
+  toolkit's removed `LowerUlid`. Keys are still bound, stored and printed lower case, read all
+  upper or all lower case, and a mixed-case spelling is still refused (`UnsupportedKey`).
+
 ## 0.1.0 - 2026-12-16
 
 ### Added

@@ -10,10 +10,10 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 /// the `ulid-keys` / `uuid-keys` feature (`COUPONS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type RedeemerId = i64;
-/// The key of a redeemer (the `ulid-keys` feature): the toolkit's `LowerUlid`, bound and stored
-/// lower case as PHP's `HasUlids` writes it, and read in either case.
+/// The key of a redeemer (the `ulid-keys` feature): the framework's `Ulid`, bound and stored lower
+/// case as PHP's `HasUlids` writes it, and read all upper or all lower case.
 #[cfg(feature = "ulid-keys")]
-pub type RedeemerId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type RedeemerId = laravel::str::Ulid;
 /// The key of a redeemer (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type RedeemerId = laravel::str::Uuid;
@@ -44,14 +44,18 @@ pub(crate) const fn described() -> &'static str {
 
 /// `key` as this build's redeemer key, when it fits. An integer key given as a string counts only
 /// in its canonical spelling (`"5"`; never `"05"`, `"+5"` or `" 5"`), so one redeemer never
-/// answers to many spellings.
+/// answers to many spellings; a ULID likewise reads all upper or all lower case, never mixed.
 #[must_use]
 pub(crate) fn parse(key: &RefKey) -> Option<RedeemerId> {
     #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
     {
         key.as_int()
     }
-    #[cfg(any(feature = "ulid-keys", feature = "uuid-keys"))]
+    #[cfg(feature = "ulid-keys")]
+    {
+        package_toolkit_for_rust_laravel::ulid::parse_one_case(&key.to_string())
+    }
+    #[cfg(feature = "uuid-keys")]
     {
         key.to_string().parse().ok()
     }

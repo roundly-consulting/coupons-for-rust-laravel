@@ -1,6 +1,6 @@
 [package]
 name = "coupons-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Discount coupons for Laravel Rust: fixed, percentage and free-shipping codes with row-locked redemption limits, per-redeemer caps, minimum spends and exact money math."
@@ -41,9 +41,9 @@ ulid-keys = []
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
-money-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
+money-for-rust-laravel = { version = "0.2" }
 icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
 rand = "0.10"
 serde = { version = "1", features = ["derive"] }
@@ -51,8 +51,8 @@ serde_json = "1"
 thiserror = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+testing-for-rust-laravel = { version = "0.2", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [lints.rust]

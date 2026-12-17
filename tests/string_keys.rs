@@ -105,3 +105,26 @@ async fn ulid_redeemer_keys_are_stored_lower_case(_app: Application) -> laravel:
     assert!(matches!(again, Err(CouponsError::AlreadyRedeemed { .. })), "{again:?}");
     Ok(())
 }
+
+// One redeemer never answers to many spellings: a ULID given all upper or all lower case is the
+// same key, a mixed-case spelling is refused (laravel-rust 0.4's `Ulid` would read it).
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn mixed_case_ulid_redeemer_keys_are_refused(_app: Application) -> laravel::Result<()> {
+    Coupon::factory()
+        .active()
+        .percentage(1000)
+        .code("MIXED")
+        .create()
+        .await?;
+    let mixed = ModelRef {
+        kind: "Customer".into(),
+        id: RefKey::String("01HZY3M5Q8V2N4K6R9T0W1x2y3".to_owned()),
+    };
+
+    let refused = coupon_code("MIXED")
+        .redeem(Money::of_minor(1000, "EUR")?, Some(mixed))
+        .await;
+    assert!(matches!(refused, Err(CouponsError::UnsupportedKey(_))), "{refused:?}");
+    Ok(())
+}
